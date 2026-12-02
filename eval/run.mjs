@@ -7,6 +7,7 @@
 //   node eval/run.mjs --url=https://адрес-на-vercel.app   — прогон опубликованного сайта
 //
 // Результат печатается в терминал и сохраняется в eval/results/.
+// Сайт пускает не больше 6 проверок в минуту, поэтому прогон идёт около 4–5 минут.
 // Ключ Gemini скрипту не нужен: он обращается к нашему /api/check, как обычный посетитель.
 
 import fs from "node:fs";
@@ -34,11 +35,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function check(text) {
   const headers = { "Content-Type": "application/json" };
   if (model) headers["x-test-model"] = model;
-  const res = await fetch(`${baseUrl}/api/check`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ text }),
-  });
+  const send = () =>
+    fetch(`${baseUrl}/api/check`, { method: "POST", headers, body: JSON.stringify({ text }) });
+  let res = await send();
+  // Сайт ограничивает число проверок в минуту — если упёрлись, ждём и повторяем.
+  for (let tries = 0; res.status === 429 && tries < 5; tries++) {
+    const wait = Number(res.headers.get("retry-after") ?? 30);
+    console.log(`   …лимит проверок, ждём ${wait} сек.`);
+    await sleep((wait + 1) * 1000);
+    res = await send();
+  }
   const data = await res.json();
   if (!res.ok) return { error: data.error ?? `HTTP ${res.status}` };
   return { risk: data.risk, model: res.headers.get("x-model-used") ?? "?" };

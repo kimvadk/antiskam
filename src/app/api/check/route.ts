@@ -3,6 +3,7 @@
 // Ни текст, ни картинка нигде не сохраняются и не пишутся в логи.
 
 import { checkMessage, ConfigError, NoMessageError } from "@/lib/gemini";
+import { clientKey, takeSlot } from "@/lib/rate-limit";
 import {
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
@@ -53,6 +54,18 @@ export async function POST(request: Request) {
     return fail(
       400,
       `Текст слишком длинный: ${text.length} из ${MAX_LENGTH} символов. Оставьте самое важное.`,
+    );
+  }
+
+  // Не больше LIMIT проверок в минуту с одного устройства. Считаем только
+  // настоящие проверки (после проверок выше), чтобы ошибки ввода не «съедали» попытки.
+  const slot = takeSlot(clientKey(request));
+  if (!slot.ok) {
+    return Response.json(
+      {
+        error: `Слишком много проверок подряд. Подождите ${slot.retryAfter} сек. и попробуйте снова.`,
+      } satisfies CheckError,
+      { status: 429, headers: { "Retry-After": String(slot.retryAfter) } },
     );
   }
 
