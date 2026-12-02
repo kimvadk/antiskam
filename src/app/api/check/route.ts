@@ -57,8 +57,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await checkMessage(text, image);
-    return Response.json(result);
+    // Для тестового прогона на своём компьютере можно указать модель
+    // заголовком x-test-model. На опубликованном сайте это не работает.
+    const testModel =
+      process.env.NODE_ENV === "development"
+        ? request.headers.get("x-test-model") ?? undefined
+        : undefined;
+    const { result, model } = await checkMessage(text, image, testModel);
+    // Какая модель ответила — пригодится для отчёта о точности.
+    return Response.json(result, { headers: { "x-model-used": model } });
   } catch (error) {
     if (error instanceof NoMessageError) {
       return fail(

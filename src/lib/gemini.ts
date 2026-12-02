@@ -7,9 +7,10 @@ import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import type { CheckResult, ImagePayload, RiskLevel, Signal } from "./check-types";
 
 // Модель можно поменять в .env.local строкой GEMINI_MODEL=...
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+// Выбрана 2026-12-02: прошла коллекцию 20 из 20 и даёт большой бесплатный лимит.
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 // Запасная модель: если основная перегружена, пробуем её.
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.6-flash";
 const TIMEOUT_MS = 40_000; // скриншот распознаётся дольше текста
 const MAX_SIGNALS = 6;
 
@@ -53,6 +54,16 @@ const SYSTEM_PROMPT = `
   но прямой просьбы нет;
 - "low": явных признаков нет.
 
+Тип схемы (scheme) — выбери один, самый подходящий:
+- "code" — просят код из SMS, пароль, данные карты или CVV (банк, 1414, госорган, Казпочта,
+  оператор связи, «покупатель» по объявлению);
+- "transfer" — просят перевести деньги на «безопасный/защищённый счёт», оформить кредит
+  или установить приложение для удалённого доступа;
+- "relative" — «родственник или друг в беде», ДТП, срочно нужны деньги, передать деньги курьеру;
+- "link" — ссылка: оплатить штраф, получить выплату, ввести ИИН или карту на сайте;
+- "fee" — обещают вернуть или выплатить деньги, но сначала нужно заплатить комиссию;
+- "other" — другое или риск низкий.
+
 Признаки (signals):
 - "quote" — ТОЧНАЯ короткая цитата из текста (1–8 слов), скопированная символ в символ;
   если подходящей цитаты нет — пустая строка;
@@ -88,13 +99,17 @@ const SIGNAL_SCHEMA = {
   },
 };
 
+const SCHEMES = ["code", "transfer", "relative", "link", "fee", "other"] as const;
+type Scheme = (typeof SCHEMES)[number];
+
 const TEXT_SCHEMA = {
   type: "object",
   properties: {
     risk: { type: "string", enum: ["low", "medium", "high"] },
+    scheme: { type: "string", enum: SCHEMES },
     signals: SIGNAL_SCHEMA,
   },
-  required: ["risk", "signals"],
+  required: ["risk", "scheme", "signals"],
 };
 
 const IMAGE_SCHEMA = {
@@ -102,9 +117,10 @@ const IMAGE_SCHEMA = {
   properties: {
     extractedText: { type: "string" },
     risk: { type: "string", enum: ["low", "medium", "high"] },
+    scheme: { type: "string", enum: SCHEMES },
     signals: SIGNAL_SCHEMA,
   },
-  required: ["extractedText", "risk", "signals"],
+  required: ["extractedText", "risk", "scheme", "signals"],
 };
 
 // Подписи к уровню риска задаём сами, а не модель: так текст всегда спокойный
@@ -116,23 +132,48 @@ const SUMMARIES: Record<RiskLevel, string> = {
   low: "Явных признаков не найдено. Это не значит, что сообщение безопасно.",
 };
 
-// Шаги «Что делать сейчас» — из концепции, всегда одинаковые и проверенные.
-const ALERT_STEPS = [
-  "Не сообщайте коды из SMS.",
-  "Звоните в банк только по номеру на карте.",
-  "Уже назвали код или перевели деньги? Сразу звоните в банк и в полицию (102).",
-];
-
-// При низком риске не пугаем, а даём спокойные советы на будущее.
-const STEPS: Record<RiskLevel, string[]> = {
-  high: ALERT_STEPS,
-  medium: ALERT_STEPS,
-  low: [
-    "Если вы знаете отправителя, можно ответить как обычно.",
-    "Если потом попросят код, деньги или данные карты — остановитесь и проверьте снова.",
-    "Сомневаетесь — свяжитесь с человеком или организацией по номеру, который знаете сами.",
+// Шаги «Что делать сейчас» пишем сами (не модель) — под каждый тип схемы.
+// Модель только выбирает тип, поэтому текст всегда проверенный и спокойный.
+const STEPS_BY_SCHEME: Record<Scheme, string[]> = {
+  code: [
+    "Не сообщайте коды из SMS, пароли и данные карты — никому, даже «сотруднику банка».",
+    "Положите трубку и сами позвоните в банк по номеру на обороте карты.",
+    "Уже назвали код или данные карты? Сразу звоните в банк и в полицию (102).",
+  ],
+  transfer: [
+    "Никуда не переводите деньги: «безопасных счетов» не бывает, банк так не делает.",
+    "Не устанавливайте приложения по просьбе звонящего и не оформляйте кредит.",
+    "Уже перевели деньги или установили приложение? Сразу звоните в банк и в полицию (102).",
+  ],
+  relative: [
+    "Положите трубку и сами позвоните родственнику или другу по его номеру.",
+    "Не передавайте деньги незнакомым людям и курьерам.",
+    "Уже отдали деньги? Сразу звоните в полицию (102).",
+  ],
+  link: [
+    "Не открывайте ссылку и не вводите на сайте ИИН и данные карты.",
+    "Штрафы и выплаты проверяйте только сами — на egov.kz или в приложении банка.",
+    "Уже ввели данные карты? Сразу звоните в банк и в полицию (102).",
+  ],
+  fee: [
+    "Не платите никакую «комиссию» за возврат или выплату денег.",
+    "Прекратите разговор: настоящие службы не берут деньги за возврат денег.",
+    "Уже заплатили? Сразу звоните в банк и в полицию (102).",
+  ],
+  // Общие шаги из концепции — если схема не определилась.
+  other: [
+    "Не сообщайте коды из SMS.",
+    "Звоните в банк только по номеру на карте.",
+    "Уже назвали код или перевели деньги? Сразу звоните в банк и в полицию (102).",
   ],
 };
+
+// При низком риске не пугаем, а даём спокойные советы на будущее.
+const CALM_STEPS = [
+  "Если вы знаете отправителя, можно ответить как обычно.",
+  "Если потом попросят код, деньги или данные карты — остановитесь и проверьте снова.",
+  "Сомневаетесь — свяжитесь с человеком или организацией по номеру, который знаете сами.",
+];
 
 // Фразы, которыми пытаются «уговорить» проверку. Даже если модель их пропустит,
 // сервер не даст поставить из‑за них низкий риск.
@@ -170,7 +211,11 @@ export function maskNumbers(input: string) {
   );
 }
 
-export async function checkMessage(text: string, image?: ImagePayload): Promise<CheckResult> {
+export async function checkMessage(
+  text: string,
+  image?: ImagePayload,
+  onlyModel?: string, // только для тестового прогона: проверить одну конкретную модель
+): Promise<{ result: CheckResult; model: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new ConfigError("GEMINI_API_KEY не задан");
 
@@ -193,7 +238,7 @@ export async function checkMessage(text: string, image?: ImagePayload): Promise<
   // Модели иногда бывают перегружены (ошибка 503) — тогда пробуем ещё раз.
   // Если основная модель упёрлась в дневной лимит, повторять её бессмысленно —
   // поэтому дальше пробуем только запасную.
-  const attempts = [MODEL, FALLBACK_MODEL, FALLBACK_MODEL];
+  const attempts = onlyModel ? [onlyModel, onlyModel] : [MODEL, FALLBACK_MODEL, FALLBACK_MODEL];
   let lastError: unknown;
   for (let i = 0; i < attempts.length; i++) {
     try {
@@ -209,7 +254,8 @@ export async function checkMessage(text: string, image?: ImagePayload): Promise<
           abortSignal: deadline,
         },
       });
-      return normalize(JSON.parse(response.text ?? ""), text, Boolean(image));
+      const result = normalize(JSON.parse(response.text ?? ""), text, Boolean(image));
+      return { result, model: attempts[i] };
     } catch (error) {
       lastError = error;
       const short = (error instanceof Error ? error.message : String(error)).slice(0, 120);
@@ -229,7 +275,14 @@ function isTemporary(error: unknown) {
 
 // Проверяем ответ модели и приводим его к нашему формату.
 function normalize(raw: unknown, userText: string, fromImage: boolean): CheckResult {
-  const data = raw as { risk?: unknown; signals?: unknown; extractedText?: unknown };
+  const data = raw as {
+    risk?: unknown;
+    scheme?: unknown;
+    signals?: unknown;
+    extractedText?: unknown;
+  };
+  // Неизвестный тип схемы — берём общие шаги.
+  const scheme: Scheme = SCHEMES.includes(data.scheme as Scheme) ? (data.scheme as Scheme) : "other";
   if (!RISK_ORDER.includes(data.risk as RiskLevel)) {
     throw new Error("Модель вернула неизвестный уровень риска");
   }
@@ -293,5 +346,6 @@ function normalize(raw: unknown, userText: string, fromImage: boolean): CheckRes
 
   if (risk === "low") signals = [];
 
-  return { risk, summary: SUMMARIES[risk], signals, steps: STEPS[risk], shownText: text };
+  const steps = risk === "low" ? CALM_STEPS : STEPS_BY_SCHEME[scheme];
+  return { risk, summary: SUMMARIES[risk], signals, steps, shownText: text };
 }

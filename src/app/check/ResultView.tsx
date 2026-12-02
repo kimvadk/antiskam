@@ -28,9 +28,11 @@ export default function ResultView({
     <div className="space-y-6">
       <h1 className="sr-only">Результат проверки</h1>
 
+      {/* Две колонки одинаковой высоты: последняя карточка в каждой колонке
+          растягивается до низа, поэтому пустого места под карточками нет. */}
       <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
         {/* Левая колонка: сообщение и признаки */}
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 md:*:last:flex-1">
           <section
             className={`rounded-3xl border border-l-[12px] border-line bg-white p-6 ${STRIPE[result.risk]}`}
           >
@@ -61,17 +63,14 @@ export default function ResultView({
             </section>
           )}
 
-          {/* При низком риске «Что насторожило» нет — ставим сюда «Расскажите близким»,
-              чтобы под сообщением не оставалось пустого места. */}
+          {/* При низком риске «Что насторожило» нет — ставим сюда «Расскажите близким». */}
           {calm && <ShareCard />}
         </div>
 
-        {/* Правая колонка: что делать и кнопка.
-            На широком экране «прилипает» и едет вместе с прокруткой,
-            чтобы под ней не оставалось пустого места. */}
-        <div className="space-y-6 md:sticky md:top-6 md:self-start">
+        {/* Правая колонка: что делать, кнопка, а при риске — телефоны и «Расскажите близким». */}
+        <div className="flex flex-col gap-6">
           <section
-            className={`rounded-3xl p-6 ${calm ? "border border-line bg-white" : "bg-navy text-white"}`}
+            className={`rounded-3xl p-6 ${calm ? "border border-line bg-white" : "bg-navy text-white"} ${calm ? "md:flex-1" : ""}`}
           >
             <h2 className="text-2xl font-bold">{calm ? "Что дальше" : "Что делать сейчас"}</h2>
             <ol className="mt-4 space-y-4 text-xl">
@@ -90,33 +89,33 @@ export default function ResultView({
           >
             Проверить другое сообщение
           </button>
+
+          {!calm && (
+            <>
+              <section className="rounded-3xl border border-line bg-white p-6">
+                <h2 className="text-2xl font-bold">Телефоны помощи</h2>
+                <ul className="mt-3 space-y-1 text-xl text-ink-soft">
+                  <li>
+                    Полиция: <b className="text-ink">102</b>
+                  </li>
+                  <li>
+                    Единый номер помощи: <b className="text-ink">116</b>
+                  </li>
+                  <li>Банк: номер на обороте карты</li>
+                </ul>
+              </section>
+              <ShareCard className="md:flex-1" />
+            </>
+          )}
         </div>
       </div>
-
-      {!calm && (
-        <div className="grid gap-6 md:grid-cols-2">
-          <section className="rounded-3xl border border-line bg-white p-6">
-            <h2 className="text-2xl font-bold">Телефоны помощи</h2>
-            <ul className="mt-3 space-y-1 text-xl text-ink-soft">
-              <li>
-                Полиция: <b className="text-ink">102</b>
-              </li>
-              <li>
-                Единый номер помощи: <b className="text-ink">116</b>
-              </li>
-              <li>Банк: номер на обороте карты</li>
-            </ul>
-          </section>
-          <ShareCard />
-        </div>
-      )}
     </div>
   );
 }
 
-function ShareCard() {
+function ShareCard({ className = "" }: { className?: string }) {
   return (
-    <section className="rounded-3xl border border-line bg-white p-6">
+    <section className={`rounded-3xl border border-line bg-white p-6 ${className}`}>
       <h2 className="text-2xl font-bold">Расскажите близким</h2>
       <p className="mt-3 text-xl text-ink-soft">
         Отправьте ссылку на Антискам родным, которым тоже могут написать.
