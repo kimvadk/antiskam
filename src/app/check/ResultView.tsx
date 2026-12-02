@@ -28,11 +28,11 @@ export default function ResultView({
     <div className="space-y-6">
       <h1 className="sr-only">Результат проверки</h1>
 
-      {/* Две колонки одинаковой высоты: последняя карточка в каждой колонке
-          растягивается до низа, поэтому пустого места под карточками нет. */}
-      <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
+      {/* Две колонки. Карточки не растягиваем, а раскладываем так,
+          чтобы колонки получались примерно одной высоты. */}
+      <div className="grid items-start gap-6 md:grid-cols-[3fr_2fr]">
         {/* Левая колонка: сообщение и признаки */}
-        <div className="flex flex-col gap-6 md:*:last:flex-1">
+        <div className="flex flex-col gap-6">
           <section
             className={`rounded-3xl border border-l-[12px] border-line bg-white p-6 ${STRIPE[result.risk]}`}
           >
@@ -63,14 +63,15 @@ export default function ResultView({
             </section>
           )}
 
-          {/* При низком риске «Что насторожило» нет — ставим сюда «Расскажите близким». */}
-          {calm && <ShareCard />}
+          {/* При низком риске «Что насторожило» нет — ставим сюда карточку «Расскажите близким»,
+              а при риске — компактную кнопку под признаками. */}
+          {calm ? <ShareCard /> : <ShareButton compact />}
         </div>
 
-        {/* Правая колонка: что делать, кнопка, а при риске — телефоны и «Расскажите близким». */}
+        {/* Правая колонка: что делать (с телефонами), кнопка, а при риске — «Расскажите близким». */}
         <div className="flex flex-col gap-6">
           <section
-            className={`rounded-3xl p-6 ${calm ? "border border-line bg-white" : "bg-navy text-white"} ${calm ? "md:flex-1" : ""}`}
+            className={`rounded-3xl p-6 ${calm ? "border border-line bg-white" : "bg-navy text-white"}`}
           >
             <h2 className="text-2xl font-bold">{calm ? "Что дальше" : "Что делать сейчас"}</h2>
             <ol className="mt-4 space-y-4 text-xl">
@@ -80,6 +81,23 @@ export default function ResultView({
                 </li>
               ))}
             </ol>
+
+            {/* Телефоны помощи — прямо в блоке «Что делать»: так они рядом с шагами
+                и не нужна отдельная карточка. */}
+            {!calm && (
+              <div className="mt-6 border-t border-white/30 pt-5">
+                <h3 className="text-xl font-bold">Куда звонить</h3>
+                <ul className="mt-2 space-y-1 text-xl">
+                  <li>
+                    Полиция: <b>102</b>
+                  </li>
+                  <li>
+                    Единый номер помощи: <b>116</b>
+                  </li>
+                  <li>Банк: номер на обороте карты</li>
+                </ul>
+              </div>
+            )}
           </section>
 
           <button
@@ -90,32 +108,15 @@ export default function ResultView({
             Проверить другое сообщение
           </button>
 
-          {!calm && (
-            <>
-              <section className="rounded-3xl border border-line bg-white p-6">
-                <h2 className="text-2xl font-bold">Телефоны помощи</h2>
-                <ul className="mt-3 space-y-1 text-xl text-ink-soft">
-                  <li>
-                    Полиция: <b className="text-ink">102</b>
-                  </li>
-                  <li>
-                    Единый номер помощи: <b className="text-ink">116</b>
-                  </li>
-                  <li>Банк: номер на обороте карты</li>
-                </ul>
-              </section>
-              <ShareCard className="md:flex-1" />
-            </>
-          )}
         </div>
       </div>
     </div>
   );
 }
 
-function ShareCard({ className = "" }: { className?: string }) {
+function ShareCard() {
   return (
-    <section className={`rounded-3xl border border-line bg-white p-6 ${className}`}>
+    <section className="rounded-3xl border border-line bg-white p-6">
       <h2 className="text-2xl font-bold">Расскажите близким</h2>
       <p className="mt-3 text-xl text-ink-soft">
         Отправьте ссылку на Антискам родным, которым тоже могут написать.
@@ -126,7 +127,7 @@ function ShareCard({ className = "" }: { className?: string }) {
 }
 
 // Делимся только ссылкой на сайт — без текста проверенного сообщения.
-function ShareButton() {
+function ShareButton({ compact = false }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false);
 
   async function share() {
@@ -147,6 +148,24 @@ function ShareButton() {
     } catch {
       // человек закрыл окно «Поделиться» — ничего страшного
     }
+  }
+
+  // Компактный вариант — спокойная кнопка без карточки (под «Что насторожило»).
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          onClick={share}
+          className="rounded-2xl border border-line bg-white px-6 py-3 text-xl font-semibold text-ink transition-colors hover:bg-page/40 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <span aria-hidden="true">📤 </span>Поделиться сайтом с близкими
+        </button>
+        <span role="status" className="text-xl text-ink-soft">
+          {copied ? "Ссылка скопирована" : ""}
+        </span>
+      </div>
+    );
   }
 
   return (
