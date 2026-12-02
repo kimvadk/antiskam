@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/*
+  Цвета проекта (взяты из дизайна главной страницы).
+  В коде их можно писать как bg-page, text-ink, bg-navy и т. д.
+*/
+@theme {
+  --color-page: #cad8dc;        /* фон: голубовато-серый */
+  --color-ink: #1f2329;         /* основной текст: почти чёрный */
+  --color-ink-soft: #343c45;    /* второстепенный текст: тёмно-серый, хорошо читается */
+  --color-line: #7b8a90;        /* рамки карточек */
+  --color-navy: #0b2a66;        /* главные кнопки: тёмно-синий */
+  --color-navy-dark: #071c47;   /* кнопка при наведении */
+  --color-accent: #2b8fe6;      /* голубая черта под подзаголовком */
+  --color-risk-high: #7f1010;   /* плашка «Высокий риск»: тёмно-красный */
+  --color-risk-medium: #e9b824; /* плашка «Средний риск»: жёлтый (с тёмным текстом) */
+  --color-risk-low: #1e6b3f;    /* плашка «Низкий риск»: тёмно-зелёный */
+  --color-mark: #ffe39a;        /* подсветка подозрительных фраз */
+  --color-error: #9b1c1c;       /* текст ошибок */
+
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth; /* плавная прокрутка к «Как это работает?» */
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: 20px; /* базовый размер текста (минимум по правилам — 18 px) */
+  line-height: 1.5;
+}

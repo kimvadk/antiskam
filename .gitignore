@@ -1,0 +1,22 @@
+# Секреты — никогда не коммитим
+.env
+.env.local
+.env*.local
+
+# Зависимости
+/node_modules
+
+# Сборка Next.js
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel
+.vercel
+
+# Логи и мусор
+npm-debug.log*
+.DS_Store
+*.pem
