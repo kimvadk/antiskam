@@ -5,6 +5,7 @@
 import { useState } from "react";
 import RiskBadge from "@/components/RiskBadge";
 import HighlightedText from "@/components/HighlightedText";
+import FeedbackLink from "@/components/FeedbackLink";
 import type { CheckResult, RiskLevel } from "@/lib/check-types";
 
 // Цвет полосы слева у карточки с сообщением — как у плашки риска.
@@ -107,9 +108,19 @@ export default function ResultView({
           >
             Проверить другое сообщение
           </button>
-
         </div>
       </div>
+
+      {/* Под результатом — просьба оставить отзыв (нужна для KPI 1 и KPI 3). */}
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-white p-6">
+        <div>
+          <h2 className="text-2xl font-bold">Помогла ли проверка?</h2>
+          <p className="mt-1 text-xl text-ink-soft">
+            Ответьте на пару вопросов — это поможет сделать Антискам лучше.
+          </p>
+        </div>
+        <FeedbackLink big />
+      </section>
     </div>
   );
 }
