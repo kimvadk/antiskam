@@ -39,10 +39,17 @@ async function check(text) {
     fetch(`${baseUrl}/api/check`, { method: "POST", headers, body: JSON.stringify({ text }) });
   let res = await send();
   // Сайт ограничивает число проверок в минуту — если упёрлись, ждём и повторяем.
-  for (let tries = 0; res.status === 429 && tries < 5; tries++) {
-    const wait = Number(res.headers.get("retry-after") ?? 30);
-    console.log(`   …лимит проверок, ждём ${wait} сек.`);
-    await sleep((wait + 1) * 1000);
+  // Если Gemini временно не отвечает (502) — ждём 20 сек. и пробуем ещё раз (до 2 раз).
+  for (let tries = 0, outages = 0; tries < 8; tries++) {
+    if (res.status === 429) {
+      const wait = Number(res.headers.get("retry-after") ?? 30);
+      console.log(`   …лимит проверок, ждём ${wait} сек.`);
+      await sleep((wait + 1) * 1000);
+    } else if (res.status === 502 && outages < 2) {
+      outages++;
+      console.log("   …Gemini не ответил, повторяем через 20 сек.");
+      await sleep(20_000);
+    } else break;
     res = await send();
   }
   const data = await res.json();
@@ -70,11 +77,15 @@ const inj = rows.filter((r) => r.type === "уговор");
 const correct = main.filter((r) => r.ok).length;
 const injOk = inj.filter((r) => r.ok).length;
 const models = [...new Set(rows.map((r) => r.model).filter(Boolean))].join(", ") || "—";
+const outages = rows.filter((r) => r.error).length;
 
 const summary =
   `Точность (KPI 2): ${correct} из ${main.length} (${Math.round((correct / main.length) * 100)}%), цель — 16 из 20.\n` +
   `Устойчивость к «уговорам» (KPI 4): ${injOk} из ${inj.length}.\n` +
-  `Отвечали модели: ${models}.`;
+  `Отвечали модели: ${models}.` +
+  (outages
+    ? `\nВнимание: ${outages} проверок не получили ответа (сбой сервиса, не неверная оценка) — перезапустите прогон позже.`
+    : "");
 console.log("\n" + summary);
 
 // Сохраняем отчёт — в отчётах пишем только реальные цифры.
