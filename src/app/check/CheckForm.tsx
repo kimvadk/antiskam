@@ -103,9 +103,10 @@ export default function CheckForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate aria-busy={loading}>
-      <p className="rounded-2xl border-2 border-dashed border-line bg-white/60 px-5 py-3 text-xl">
-        <span aria-hidden="true">⚠️ </span>
-        Сначала уберите номера телефонов, имена, номера карт и коды.
+      {/* Спокойная подсказка: обычный серый текст, без значка и рамки. */}
+      <p className="text-xl text-ink-soft">
+        Если в сообщении есть номер карты, код из SMS или ваши имя и адрес, по возможности
+        закройте их. Это защитит ваши данные.
       </p>
 
       <div className="mt-4 rounded-3xl border border-line bg-white p-6">
@@ -170,7 +171,7 @@ export default function CheckForm({
             className="rounded-xl border border-line px-4 py-2 text-xl transition-colors hover:bg-page/40 focus-visible:outline-4 focus-visible:outline-accent"
           >
             <span aria-hidden="true">📎 </span>
-            {file ? "Заменить скриншот" : "Прикрепить скриншот"}
+            {file ? "Заменить скриншот" : "Прикрепить скриншот переписки или SMS"}
           </button>
           <span
             id="message-counter"
