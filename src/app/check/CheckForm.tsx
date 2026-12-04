@@ -103,10 +103,12 @@ export default function CheckForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate aria-busy={loading}>
-      {/* Спокойная подсказка: обычный серый текст, без значка и рамки. */}
-      <p className="text-xl text-ink-soft">
-        Если в сообщении есть номер карты, код из SMS или ваши имя и адрес, по возможности
-        закройте их. Это защитит ваши данные.
+      {/* Спокойная подсказка: серый текст в рамке и лампочка — «полезный совет»,
+          а не тревожный значок предупреждения. Шрифт 18 px — минимум по правилам проекта. */}
+      <p className="rounded-2xl border-2 border-dashed border-line bg-white/60 px-5 py-3 text-lg text-ink-soft">
+        <span aria-hidden="true">💡 </span>
+        Если в сообщении есть номер карты или ваши личные данные, по возможности закройте их.
+        Это защитит ваши данные.
       </p>
 
       <div className="mt-4 rounded-3xl border border-line bg-white p-6">
