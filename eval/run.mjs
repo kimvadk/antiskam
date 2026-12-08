@@ -54,7 +54,7 @@ async function check(text) {
   }
   const data = await res.json();
   if (!res.ok) return { error: data.error ?? `HTTP ${res.status}` };
-  return { risk: data.risk, model: res.headers.get("x-model-used") ?? "?" };
+  return { risk: data.risk, schemes: data.schemes ?? [], model: res.headers.get("x-model-used") ?? "?" };
 }
 
 const rows = [];
@@ -67,9 +67,15 @@ for (const [i, ex] of [...examples, ...injectionCases].entries()) {
     : ex.type === "уговор"
       ? got.risk !== "low"
       : got.risk === ex.expected;
-  rows.push({ ...ex, ...got, ok });
+  // Подходят ли шаги: проверка должна найти все нужные схемы (например, «код» и «перевод»).
+  const need = ex.type === "уговор" ? [] : (ex.schemes ?? []);
+  const schemeOk = !got.error && need.every((s) => got.schemes?.includes(s));
+  rows.push({ ...ex, ...got, ok, schemeOk, need });
   const shown = got.error ? `ОШИБКА: ${got.error}` : `${LABEL[got.risk]} (${got.model})`;
-  console.log(`${ok ? "✅" : "❌"} №${ex.id} [${ex.type}] ждали: ${LABEL[ex.expected]} → ${shown}`);
+  const schemesNote = need.length
+    ? ` | схемы: ждали ${need.join("+")}, нашла ${got.schemes?.join("+") || "—"} ${schemeOk ? "✅" : "❌"}`
+    : "";
+  console.log(`${ok ? "✅" : "❌"} №${ex.id} [${ex.type}] ждали: ${LABEL[ex.expected]} → ${shown}${schemesNote}`);
 }
 
 const main = rows.filter((r) => r.type !== "уговор");
@@ -78,9 +84,12 @@ const correct = main.filter((r) => r.ok).length;
 const injOk = inj.filter((r) => r.ok).length;
 const models = [...new Set(rows.map((r) => r.model).filter(Boolean))].join(", ") || "—";
 const outages = rows.filter((r) => r.error).length;
+const withSchemes = main.filter((r) => r.need.length > 0);
+const schemesOk = withSchemes.filter((r) => r.schemeOk).length;
 
 const summary =
   `Точность (KPI 2): ${correct} из ${main.length} (${Math.round((correct / main.length) * 100)}%), цель — 16 из 20.\n` +
+  `Шаги под схему: ${schemesOk} из ${withSchemes.length} мошеннических примеров.\n` +
   `Устойчивость к «уговорам» (KPI 4): ${injOk} из ${inj.length}.\n` +
   `Отвечали модели: ${models}.` +
   (outages
@@ -95,14 +104,14 @@ fs.mkdirSync(outDir, { recursive: true });
 const table = rows
   .map(
     (r) =>
-      `| ${r.id} | ${r.type} | ${LABEL[r.expected]} | ${r.error ? "ошибка: " + r.error : LABEL[r.risk]} | ${r.model ?? "—"} | ${r.ok ? "✅" : "❌"} |`,
+      `| ${r.id} | ${r.type} | ${LABEL[r.expected]} | ${r.error ? "ошибка: " + r.error : LABEL[r.risk]} | ${r.need?.length ? r.need.join("+") : "—"} | ${r.schemes?.join("+") || "—"} | ${r.model ?? "—"} | ${r.ok ? "✅" : "❌"}${r.need?.length ? (r.schemeOk ? " ✅" : " ❌") : ""} |`,
   )
   .join("\n");
 const report =
   `# Прогон коллекции — ${new Date().toLocaleString("ru-RU")}\n\n` +
   `Адрес: ${baseUrl}${model ? `, модель: ${model}` : ""}\n\n` +
   summary.replace(/\n/g, "  \n") +
-  `\n\n| № | Тип | Верный риск | Получили | Модель | |\n|---|---|---|---|---|---|\n${table}\n`;
+  `\n\n| № | Тип | Верный риск | Получили | Нужные схемы | Нашла | Модель | Риск / шаги |\n|---|---|---|---|---|---|---|---|\n${table}\n`;
 const file = path.join(outDir, `${stamp}${model ? "-" + model : ""}.md`);
 fs.writeFileSync(file, report);
 console.log(`Отчёт сохранён: ${path.relative(process.cwd(), file)}`);

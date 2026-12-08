@@ -32,6 +32,7 @@ export type CheckResult = {
   signals: Signal[];
   steps: string[]; // «Что делать сейчас»
   shownText: string; // что показать в рамке «Ваше сообщение» (для скриншота — распознанный текст)
+  schemes: string[]; // какие схемы нашла проверка (главная и вторая) — нужно для прогона примеров
 };
 
 export type CheckError = { error: string };
