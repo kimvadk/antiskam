@@ -6,6 +6,7 @@ import { useState } from "react";
 import RiskBadge from "@/components/RiskBadge";
 import HighlightedText from "@/components/HighlightedText";
 import FeedbackLink from "@/components/FeedbackLink";
+import ReportActions from "./ReportActions";
 import type { CheckResult, RiskLevel } from "@/lib/check-types";
 
 // Цвет полосы слева у карточки с сообщением — как у плашки риска.
@@ -24,6 +25,8 @@ export default function ResultView({
 }) {
   // При низком риске экран спокойный: без «тревожного» блока и телефонов полиции.
   const calm = result.risk === "low";
+  // Время проверки — момент, когда появился результат (для отчёта).
+  const [checkedAt] = useState(() => new Date());
 
   return (
     <div className="space-y-6">
@@ -108,6 +111,9 @@ export default function ResultView({
           >
             Проверить другое сообщение
           </button>
+
+          {/* Сохранить / поделиться / скопировать отчёт — всё в браузере. */}
+          <ReportActions result={result} checkedAt={checkedAt} />
         </div>
       </div>
 
