@@ -32,13 +32,15 @@ export default function ResultView({
     <div className="space-y-6">
       <h1 className="sr-only">Результат проверки</h1>
 
-      {/* Две колонки. Карточки не растягиваем, а раскладываем так,
-          чтобы колонки получались примерно одной высоты. */}
+      {/* На компьютере — две колонки (слева сообщение и признаки, справа «Что делать»).
+          На телефоне колонки «растворяются» (contents), и карточки встают одна под другой
+          в порядке order-1…order-6: риск и сообщение → что делать → что насторожило →
+          поделиться → «Проверить другое» → отчёт. На компьютере order сбрасывается. */}
       <div className="grid items-start gap-6 md:grid-cols-[3fr_2fr]">
         {/* Левая колонка: сообщение и признаки */}
-        <div className="flex flex-col gap-6">
+        <div className="contents md:flex md:flex-col md:gap-6">
           <section
-            className={`rounded-3xl border border-l-[12px] border-line bg-white p-6 ${STRIPE[result.risk]}`}
+            className={`order-1 rounded-3xl border border-l-[12px] border-line bg-white p-6 md:order-none ${STRIPE[result.risk]}`}
           >
             <RiskBadge risk={result.risk} />
             <p className="mt-3 text-xl text-ink-soft">{result.summary}</p>
@@ -52,7 +54,7 @@ export default function ResultView({
           </section>
 
           {result.signals.length > 0 && (
-            <section className="rounded-3xl border border-line bg-white p-6">
+            <section className="order-3 rounded-3xl border border-line bg-white p-6 md:order-none">
               <h2 className="text-2xl font-bold">Что насторожило</h2>
               <ol className="mt-4 space-y-3 text-xl">
                 {result.signals.map((signal, i) => (
@@ -69,13 +71,15 @@ export default function ResultView({
 
           {/* При низком риске «Что насторожило» нет — ставим сюда карточку «Расскажите близким»,
               а при риске — компактную кнопку под признаками. */}
-          {calm ? <ShareCard /> : <ShareButton compact />}
+          <div className="order-4 md:order-none">
+            {calm ? <ShareCard /> : <ShareButton compact />}
+          </div>
         </div>
 
-        {/* Правая колонка: что делать (с телефонами), кнопка, а при риске — «Расскажите близким». */}
-        <div className="flex flex-col gap-6">
+        {/* Правая колонка: что делать (с телефонами), кнопка «Проверить другое», отчёт. */}
+        <div className="contents md:flex md:flex-col md:gap-6">
           <section
-            className={`rounded-3xl p-6 ${calm ? "border border-line bg-white" : "bg-navy text-white"}`}
+            className={`order-2 rounded-3xl p-6 md:order-none ${calm ? "border border-line bg-white" : "bg-navy text-white"}`}
           >
             <h2 className="text-2xl font-bold">{calm ? "Что дальше" : "Что делать сейчас"}</h2>
             <ol className="mt-4 space-y-4 text-xl">
@@ -107,13 +111,15 @@ export default function ResultView({
           <button
             type="button"
             onClick={onReset}
-            className="w-full rounded-2xl border-2 border-navy bg-white px-8 py-4 text-2xl font-semibold text-navy transition-colors hover:bg-navy hover:text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="order-5 w-full rounded-2xl border-2 border-navy bg-white px-8 py-4 text-2xl font-semibold text-navy transition-colors hover:bg-navy hover:text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-accent md:order-none"
           >
             Проверить другое сообщение
           </button>
 
           {/* Сохранить / поделиться / скопировать отчёт — всё в браузере. */}
-          <ReportActions result={result} checkedAt={checkedAt} />
+          <div className="order-6 md:order-none">
+            <ReportActions result={result} checkedAt={checkedAt} />
+          </div>
         </div>
       </div>
 
